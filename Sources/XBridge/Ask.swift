@@ -133,7 +133,10 @@ struct Ridges: Shape {
         for l in Self.loops {
             func leg(_ side: Double, _ short: Double) -> [CGPoint] {      // bends to the left, like a thumb rolled on a page
                 let end = 52 + 35 * (max(0, 1 - pow(l.radius / 36, 2))).squareRoot() - short
-                return stride(from: 0, through: max(0, end - 44), by: 2).map { y in CGPoint(x: 50 + side * l.radius * (1 - 0.1 * pow(y / 28, 2)) - 0.0063 * y * y, y: 44 + y) }
+                return stride(from: 0.0, through: max(0, end - 44), by: 2).map { (y: Double) -> CGPoint in
+                    let narrow = 1 - 0.1 * pow(y / 28, 2), lean = 0.0063 * y * y
+                    return CGPoint(x: 50 + side * l.radius * narrow - lean, y: 44 + y)
+                }
             }
             var line = Array(leg(-1, l.left).reversed()); func draw() { if line.count > 1 { p.addLines(line.map { CGPoint(x: r.minX + $0.x * k, y: r.minY + $0.y * k) }) }; line = [] }
             for a in stride(from: 184.0, to: 357, by: 4) { if l.wide > 0, abs(a - l.gap) < l.wide { draw() } else { let q = a * .pi / 180; line.append(CGPoint(x: 50 + cos(q) * l.radius, y: 44 + sin(q) * l.radius * 1.06)) } }

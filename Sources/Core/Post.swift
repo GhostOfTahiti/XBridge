@@ -70,10 +70,17 @@ public enum Hidden {
     static func isHidden(_ u: Unicode.Scalar) -> Bool {
         switch u.value { case 0x200B, 0x2060...0x2064, 0x202A...0x202E, 0x2066...0x2069, 0xFEFF, 0xE0000...0xE007F, 0x00AD, 0x180E: true; default: false }
     }
+    /// Marks that turn the direction of the writing around, and rare kinds of line breaks.
+    static let turns: Set<UInt32> = [0x200E, 0x200F, 0x2028, 0x2029]
     /// Text from an agent or an app, made safe to show in a request: one line, nothing hidden, not too long.
     public static func line(_ s: String, _ limit: Int = 160) -> String {
-        let ok = s.unicodeScalars.map { $0 == "\n" || $0 == "\t" ? " " : $0 }.filter { u in !isHidden(u) && u.value != 0x200E && u.value != 0x200F && u.value != 0x2028 && u.value != 0x2029 && u.properties.generalCategory != .control }
-        let one = String(String.UnicodeScalarView(ok)).trimmingCharacters(in: .whitespaces); return one.count > limit ? one.prefix(limit - 1) + "…" : one
+        var ok = String.UnicodeScalarView()
+        for u in s.unicodeScalars {
+            if u == "\n" || u == "\t" { ok.append(" ") }
+            else if !isHidden(u), !turns.contains(u.value), u.properties.generalCategory != .control { ok.append(u) }
+        }
+        let one = String(ok).trimmingCharacters(in: .whitespaces)
+        return one.count > limit ? one.prefix(limit - 1) + "…" : one
     }
     public static func show(_ s: String) -> String {
         guard s.unicodeScalars.contains(where: isHidden) else { return s }
