@@ -1,0 +1,35 @@
+#!/bin/zsh
+# Builds XBridge.app. Everything it makes goes in $XBRIDGE_BUILD (default: .build), never in the source.
+#   scripts/build.sh           build
+#   scripts/build.sh test      run the tests first
+#   scripts/build.sh install   build, then put it in /Applications and open it
+set -euo pipefail
+here="${0:A:h:h}"; [[ -f "$here/.local.env" ]] && source "$here/.local.env"; out="${XBRIDGE_BUILD:-$here/.build}"; app="$out/XBridge.app"
+cd "$here"; mkdir -p "$out"
+# Apple's small developer kit can't build SwiftUI with its version 27 SDK. The version 26 one in the same kit works.
+old=/Library/Developer/CommandLineTools/SDKs/MacOSX26.sdk
+[[ "$(xcode-select -p)" == /Library/Developer/CommandLineTools && -d "$old" ]] && export SDKROOT="$old"
+swift=(--scratch-path "$out/swift" --cache-path "$out/swift-cache")
+[[ "${1:-}" == test ]] && swift test $swift
+swift build -c release $swift
+bin="$(swift build -c release $swift --show-bin-path)"
+
+new="$out/new/XBridge.app"; rm -rf "$out/new"; mkdir -p "$new/Contents/MacOS" "$new/Contents/Resources"
+cp "$bin/XBridge" "$new/Contents/MacOS/"; cp -R Resources/Fonts Resources/AppIcon.icns Resources/thread.metal "$new/Contents/Resources/"
+sed -e "s/@VERSION@/$(<VERSION)/" -e "s/@BUILD@/$(git rev-list --count HEAD 2>/dev/null || echo 1)/" Resources/Info.plist > "$new/Contents/Info.plist"
+# macOS remembers permissions by signature. scripts/signing.sh makes one that stays the same.
+key="$out/signing/signing.keychain-db"
+if [[ -f "$key" ]]; then security unlock-keychain -p "$(<"$out/signing/pass")" "$key"; codesign --force --options runtime --timestamp=none --keychain "$key" --sign "XBridge" "$new"
+else codesign --force --options runtime --timestamp=none --sign - "$new"; fi
+codesign --verify --strict "$new"; rm -rf "$app"; mv "$new" "$app"; rm -rf "$out/new"; echo "Built $app"
+
+if [[ "${1:-}" == install ]]; then
+  running() { pgrep -f '^/Applications/XBridge.app/Contents/MacOS/XBridge( quiet)?$' > /dev/null }
+  running && { osascript -e 'tell application id "com.inakhiya.xbridge" to quit' 2>/dev/null || true; for i in {1..40}; do running || break; sleep 0.25; done }
+  running && { echo "Not installed: XBridge didn't close. Close it and try again."; exit 1 }
+  # Swapped in one step, so a helper can never start a half-copied app.
+  rm -rf /Applications/.XBridge.new.app; ditto "$app" /Applications/.XBridge.new.app
+  rm -rf /Applications/XBridge.app; mv /Applications/.XBridge.new.app /Applications/XBridge.app
+  sleep 0.5; running || open -g /Applications/XBridge.app --args quiet; sleep 1.5
+  echo "Installed version $(defaults read /Applications/XBridge.app/Contents/Info CFBundleShortVersionString). Running: $(running && echo yes || echo no)"
+fi

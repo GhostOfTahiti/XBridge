@@ -1,0 +1,108 @@
+[
+ {
+  "title": "Koi pond with real refraction",
+  "summary": "It has a method you can follow, and it's shown working.",
+  "handle": "waterworks",
+  "name": "Ines Marlow",
+  "picture": "koi.jpg",
+  "pile": "keep",
+  "words": "the water, not the fish",
+  "kind": "method",
+  "video": 34,
+  "text": "Real refraction in one pass. The trick is bending the light twice: once going in, once coming back out. Full write-up below."
+ },
+ {
+  "title": "Northern lights over a cabin",
+  "summary": "It has a look worth copying from, in the picture.",
+  "handle": "halfdaylight",
+  "name": "Oskar Lind",
+  "picture": "aurora.jpg",
+  "pile": "keep",
+  "kind": "look",
+  "text": "Three curtains of noise, one height each. That's all an aurora is."
+ },
+ {
+  "title": "A lamp that moves like the sea",
+  "summary": "Somebody used the same project for something real.",
+  "handle": "solderandsalt",
+  "name": "Bea Okafor",
+  "pile": "look",
+  "kind": "look",
+  "repo": "tidewright/wavelines",
+  "stars": 4210,
+  "text": "I put wavelines on forty small lights and hung it over the table. Now nobody leaves dinner early."
+ },
+ {
+  "title": "Forty lines that draw a wave",
+  "summary": "It's a real project that's looked after, and it's shown working.",
+  "handle": "tidewright",
+  "name": "Tamsin Reed",
+  "picture": "waves.jpg",
+  "pile": "keep",
+  "kind": "tool",
+  "repo": "tidewright/wavelines",
+  "stars": 4210,
+  "text": "wavelines is out. Forty lines, no dependencies, sixty frames a second on a phone."
+ },
+ {
+  "title": "A coupe driving into the last light",
+  "summary": "Your words decide: this one stays.",
+  "handle": "gravelnotes",
+  "name": "Dario Penn",
+  "picture": "coupe.jpg",
+  "pile": "keep",
+  "words": "use these lights for the racing game",
+  "kind": "look",
+  "video": 12,
+  "text": "Tail lights on wet road, drawn with two exponentials."
+ },
+ {
+  "title": "Neon street in the rain",
+  "summary": "It could be a look worth copying from. Have a look.",
+  "handle": "wetpixels",
+  "name": "Yuna Castell",
+  "picture": "neon.jpg",
+  "pile": "look",
+  "kind": "look",
+  "text": "Reflections are just the street upside down, with noise."
+ },
+ {
+  "title": "A ringed planet, no models",
+  "summary": "It explains how each part is made.",
+  "handle": "slowOrbit",
+  "name": "Priit Vael",
+  "picture": "planet.jpg",
+  "pile": "keep",
+  "kind": "method",
+  "text": "Sphere, stripes, shadow, ring. Each one is a single line. Here's the order that makes it work."
+ },
+ {
+  "title": "Layered dusk from one shader",
+  "summary": "Nice to look at, but it doesn't say how. Have a look.",
+  "handle": "halfdaylight",
+  "name": "Oskar Lind",
+  "picture": "dusk.jpg",
+  "pile": "look",
+  "kind": "look",
+  "text": "Five hills and a sun."
+ },
+ {
+  "title": "A balloon over morning hills",
+  "summary": "It has a look worth copying from, in the picture.",
+  "handle": "papersky",
+  "name": "Lotte Finch",
+  "picture": "balloon.jpg",
+  "pile": "keep",
+  "kind": "look",
+  "text": "Stripes that follow the shape of the balloon. The code is in the replies."
+ },
+ {
+  "title": "Ten tools you must try today",
+  "summary": "A list of names. Nothing is shown or explained.",
+  "handle": "growthloud",
+  "name": "Growth Loud",
+  "pile": "skip",
+  "kind": "advert",
+  "text": "Ten tools you MUST try today. Number 7 will shock you."
+ }
+]

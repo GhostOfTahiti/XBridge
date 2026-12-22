@@ -1,0 +1,247 @@
+<!doctype html>
+<html lang="en">
+<meta charset="utf-8">
+<title>XBridge</title>
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="color-scheme" content="dark">
+<meta name="theme-color" content="#17070a">
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+<link rel="manifest" href="/phone.webmanifest?c=CODE">
+<link rel="apple-touch-icon" href="/phone-icon.png">
+<link rel="icon" href="/icon.png">
+<style nonce="NONCE">
+  @font-face { font-family: Gloock; src: url(/gloock.ttf); font-display: block }
+  * { box-sizing: border-box; margin: 0; -webkit-tap-highlight-color: transparent }
+  html { background: #17070a }
+  body { height: 100dvh; color: #efe3d3; font: 17px/1.42 system-ui, -apple-system, sans-serif; overflow: hidden; -webkit-user-select: none; user-select: none; -webkit-touch-callout: none }
+  canvas { position: fixed; inset: 0; width: 100%; height: 100%; touch-action: none }
+  main { position: fixed; inset: 0; display: flex; flex-direction: column; align-items: center; text-align: center; padding: 0 24px calc(env(safe-area-inset-bottom) + 20px); pointer-events: none }
+  main > * { flex: none; max-width: 440px } main button, main input, main .full { pointer-events: auto }
+  h1 { width: 100%; font: 400 33px/1.08 Gloock, Georgia, serif; color: transparent; text-wrap: balance; padding-bottom: 5px } .plain h1 { color: #e0304c }
+  .said { font: 400 20px/1.25 Gloock, Georgia, serif; color: #efe3d3; margin-top: 10px; display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden }
+  .why { color: #cdb9ab; margin-top: 9px; text-wrap: balance } .said:empty, .why:empty, .full:empty, ol:empty, .more:empty { display: none }
+  .full { flex: 0 1 auto; min-height: 0; overflow-y: auto; width: 100%; margin-top: 14px; padding: 13px 16px; text-align: left; border-radius: 3px; background: #e6dbc7; color: #2a1512; outline: 1.5px dashed #b3786f; outline-offset: -5px; overflow-wrap: anywhere; white-space: pre-wrap; font-size: 16px; scrollbar-width: none } .full b { display: block; font-weight: 650 } .full span { display: block; color: #6b4a40 }
+  ol { list-style: none; counter-reset: n; padding: 0; margin-top: 18px; display: grid; gap: 13px; text-align: left; max-width: 330px } li { counter-increment: n; display: grid; grid-template-columns: 34px 1fr; gap: 14px; align-items: center } li::before { content: counter(n); width: 34px; height: 34px; border-radius: 3px; background: #c41e3a; outline: 1.4px dashed #ffb9b0; outline-offset: -4px; color: #fff6ee; font-weight: 700; display: grid; place-content: center }
+  .gap { flex: 1 1 0; min-height: 12px } .more { color: #cdb9ab; font-size: 15px; font-variant-numeric: tabular-nums; margin-bottom: 12px }
+  footer { width: 100%; display: grid; gap: 11px }
+  button, input { width: 100%; height: 58px; border: 0; border-radius: 4px; font: inherit; font-size: 18px; font-weight: 700; background: transparent; color: #efe3d3; outline: 1.6px dashed #9a6561; outline-offset: -5px; transition: transform .12s, opacity .2s; touch-action: manipulation }
+  button.main { background: #c41e3a; color: #fff6ee; outline-color: #ffb9b0 } button:active { transform: scale(.975) } button:disabled { opacity: .45 } button:focus-visible, input:focus { outline: 2.4px dashed #ffb9b0 }
+  input { text-align: center; font: 400 32px Gloock, Georgia, serif; letter-spacing: .22em; padding-left: .22em; -webkit-user-select: text; user-select: text } input::placeholder { color: #6b4a40 }
+  main.in > *:not(#hoop) { animation: rise .4s cubic-bezier(.3, .7, .2, 1) both } @keyframes rise { from { opacity: 0; transform: translateY(8px) } }
+  @media (max-height: 700px) { h1 { font-size: 28px } button { height: 52px } .said { font-size: 18px } }
+  @media (prefers-reduced-motion: reduce) { * { animation: none !important } }
+</style>
+<body>
+<canvas id="cloth" aria-hidden="true"></canvas>
+<main><div id="hoop"></div><h1 aria-live="polite"></h1><p class="said"></p><p class="why"></p><div class="full"></div><ol></ol><div class="gap"></div><p class="more"></p><footer></footer></main>
+<script type="x-shader" id="thread">THREAD</script>
+<script nonce="NONCE">
+const $ = (q) => document.querySelector(q), wait = (ms) => new Promise((r) => setTimeout(r, ms));
+const text = (b) => btoa(String.fromCharCode(...new Uint8Array(b))).replaceAll("+", "-").replaceAll("/", "_").replaceAll("=", "");
+const raw = (s) => Uint8Array.from(atob(s.replaceAll("-", "+").replaceAll("_", "/")), (c) => c.charCodeAt(0));
+const agent = navigator.userAgent, apple = /iPhone|iPad|iPod/.test(agent) || (/Macintosh/.test(agent) && navigator.maxTouchPoints > 1);
+const name = /iPad/.test(agent) || (apple && /Macintosh/.test(agent)) ? "iPad" : apple ? "iPhone" : /Android/.test(agent) ? "Android phone" : "Phone", face = apple ? "Face ID" : "your fingerprint";
+const installed = navigator.standalone === true || matchMedia("(display-mode: standalone)").matches, still = matchMedia("(prefers-reduced-motion: reduce)").matches;
+const store = { get(k) { try { return JSON.parse(localStorage.getItem("xbridge " + k)); } catch { return null; } }, set(k, v) { try { v === null ? localStorage.removeItem("xbridge " + k) : localStorage.setItem("xbridge " + k, JSON.stringify(v)); } catch {} } };
+let me = store.get("me");
+
+// ---- The cloth. One hoop for everything: a post, a request, a hello. The next picture is sewn over the last one.
+
+const cloth = (() => {
+  const canvas = $("#cloth"), gl = canvas.getContext("webgl2", { alpha: false, antialias: false, powerPreference: "low-power" });
+  // Without it the page still works, with plain words on plain cloth.
+  const plain = () => { document.body.className = "plain"; const no = () => {}; return { stir: no, busy: () => false, moved: () => 0, place: no, show: async () => {}, lay: no, drag: no, drop: async () => {}, title: no, press: no, aim: no, tie: no, inside: () => false }; };
+  if (!gl) return plain();
+  const make = (type, code) => { const s = gl.createShader(type); gl.shaderSource(s, code); gl.compileShader(s); if (!gl.getShaderParameter(s, gl.COMPILE_STATUS)) console.error(gl.getShaderInfoLog(s)); return s; }, program = gl.createProgram();
+  gl.attachShader(program, make(gl.VERTEX_SHADER, "#version 300 es\nvoid main() { gl_Position = vec4(vec2(gl_VertexID % 2, gl_VertexID / 2) * 4. - 1., 0., 1.); }")); gl.attachShader(program, make(gl.FRAGMENT_SHADER, $("#thread").textContent.trim())); gl.linkProgram(program); if (!gl.getProgramParameter(program, gl.LINK_STATUS)) return plain(); gl.useProgram(program);
+  const at = Object.fromEntries(["size", "hoop", "light", "lens", "wave", "kind", "shape", "across", "title", "tied", "now", "next", "words"].map((n) => [n, gl.getUniformLocation(program, n)]));
+  const picture = (unit) => { const t = gl.createTexture(); return { t, unit, put(img) { gl.activeTexture(gl.TEXTURE0 + unit); gl.bindTexture(gl.TEXTURE_2D, t); gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA, gl.RGBA, gl.UNSIGNED_BYTE, img); gl.generateMipmap(gl.TEXTURE_2D); for (const [k, v] of [[gl.TEXTURE_MIN_FILTER, gl.LINEAR_MIPMAP_LINEAR], [gl.TEXTURE_MAG_FILTER, gl.LINEAR], [gl.TEXTURE_WRAP_S, gl.CLAMP_TO_EDGE], [gl.TEXTURE_WRAP_T, gl.CLAMP_TO_EDGE]]) gl.texParameteri(gl.TEXTURE_2D, k, v); } }; };
+  const empty = document.createElement("canvas"); empty.width = empty.height = 4; empty.getContext("2d").fillStyle = "#2a0d12"; empty.getContext("2d").fillRect(0, 0, 4, 4);
+  let a = picture(0), b = picture(1); const w = picture(2); [a, b, w].forEach((p) => p.put(empty)); gl.uniform1i(at.words, 2);
+  let dpr = 1, hoop = [0, 0, 1], box = [0, 0, 1, 1], kinds = [0, 0], shapes = [1, 1], wave = 0, way = 1, goal = null, light = [-.55, -.7], aim = null, lens = [0, 0, 0], open = 0, tied = 0, last = 0, awake = 0, done = () => {};
+  const stir = (ms = 1200) => { awake = Math.max(awake, performance.now() + ms); if (!frame.on) { frame.on = true; last = performance.now(); requestAnimationFrame(frame); } };
+  function frame(t) {
+    const dt = Math.min(.05, (t - last) / 1000); last = t;
+    if (goal !== null) { const d = goal - wave; wave += Math.sign(d) * Math.min(Math.abs(d), dt * (still ? 99 : .85 + 1.2 * Math.abs(d))); if (wave === goal) { goal = null; if (wave === 1) { [a, b] = [b, a]; kinds[0] = kinds[1]; shapes[0] = shapes[1]; wave = 0; } done(); } stir(); }
+    const drift = aim ?? [Math.sin(t / 2900) * .95 - .1, -.62 + Math.cos(t / 3700) * .34]; light = light.map((v, i) => v + (drift[i] - v) * Math.min(1, dt * (aim ? 9 : 1.6)));
+    lens[2] += (open - lens[2]) * Math.min(1, dt * 9); if (lens[2] < .004 && !open) lens[2] = 0; tied = Math.max(0, tied - dt * 1.1);
+    gl.viewport(0, 0, canvas.width, canvas.height); a.unit = 0; b.unit = 1; gl.activeTexture(gl.TEXTURE0); gl.bindTexture(gl.TEXTURE_2D, a.t); gl.activeTexture(gl.TEXTURE1); gl.bindTexture(gl.TEXTURE_2D, b.t);
+    gl.uniform1i(at.now, 0); gl.uniform1i(at.next, 1); gl.uniform2f(at.size, canvas.width, canvas.height); gl.uniform3f(at.hoop, ...hoop.map((v) => v * dpr)); gl.uniform4f(at.light, ...light, 1, t / 1000 % 10); gl.uniform3f(at.lens, ...lens);
+    gl.uniform3f(at.wave, wave, way, 0); gl.uniform2f(at.kind, ...kinds); gl.uniform2f(at.shape, ...shapes); gl.uniform1f(at.across, Math.min(62, Math.round(hoop[2] * 2 / 5.6))); gl.uniform4f(at.title, ...box.map((v) => v * dpr)); gl.uniform1f(at.tied, tied); gl.drawArrays(gl.TRIANGLES, 0, 3);
+    // The light only wanders while somebody's looking, at half speed, so the battery hardly notices.
+    if (document.hidden || (still && performance.now() > awake)) return void (frame.on = false);
+    if (performance.now() < awake) requestAnimationFrame(frame); else setTimeout(() => requestAnimationFrame(frame), 24);
+  }
+  document.addEventListener("visibilitychange", () => document.hidden || stir());
+  return {
+    stir, busy: () => goal !== null, moved: () => wave,
+    place() {
+      dpr = Math.min(devicePixelRatio, 2); const W = innerWidth, H = innerHeight; canvas.width = W * dpr; canvas.height = H * dpr;
+      const h = $("#hoop").getBoundingClientRect(), t = $("h1").getBoundingClientRect(); hoop = [h.x + h.width / 2, h.y + h.height / 2 + h.height * .012, h.height / 2 / 1.165]; box = [t.x, t.y - 4, t.width, t.height + 10]; stir();
+    },
+    /// Sews another picture in, from the right or the left.
+    show(img, kind, to = 1) { b.put(img); gl.activeTexture(gl.TEXTURE1); kinds[1] = kind; shapes[1] = img.width / img.height; way = to; wave = 0; goal = 1; stir(); return new Promise((r) => (done = r)); },
+    /// A picture that follows the finger: `lay` puts it ready, `drag` moves the needle, `drop` finishes or takes it back.
+    lay(img, kind, to) { b.put(img); kinds[1] = kind; shapes[1] = img.width / img.height; way = to; wave = 0; goal = null; }, drag(v) { wave = Math.max(0, Math.min(.999, v)); stir(); },
+    drop(yes) { goal = yes ? 1 : 0; stir(); return new Promise((r) => (done = r)); },
+    title(words) {
+      const c = document.createElement("canvas"), g = c.getContext("2d"), h = $("h1"), s = getComputedStyle(h), k = dpr; c.width = Math.max(4, box[2] * k); c.height = Math.max(4, box[3] * k); g.scale(k, k); g.font = `${s.fontSize} Gloock`; g.textAlign = "center"; g.textBaseline = "alphabetic"; g.fillStyle = "#fff";
+      // The page has already decided where the lines break, so the thread follows it.
+      const range = document.createRange(), node = h.firstChild, lines = []; if (node) for (let i = 0; i < node.length; i++) { range.setStart(node, i); range.setEnd(node, i + 1); const r = range.getClientRects()[0]; if (!r || !r.width) { if (lines.length) lines.at(-1).t += node.data[i]; continue; } if (!lines.length || r.top > lines.at(-1).y + 4) lines.push({ y: r.top, h: r.height, t: "" }); lines.at(-1).t += node.data[i]; }
+      for (const l of lines) g.fillText(l.t.trim(), box[2] / 2, l.y - box[1] + l.h * .775); w.put(c); stir();
+    },
+    press(x, y, on) { open = on ? .36 : 0; if (on || x !== undefined) { lens[0] = (x - hoop[0]) / hoop[2]; lens[1] = (y - hoop[1]) / hoop[2]; } stir(); }, aim(x, y) { aim = x === undefined ? null : [(x - hoop[0]) / hoop[2] * 1.25, (y - hoop[1]) / hoop[2] * 1.25 - .25]; stir(); }, tie() { tied = 1; stir(1600); },
+    inside: (x, y) => Math.hypot(x - hoop[0], y - hoop[1]) < hoop[2] * 1.12,
+  };
+})();
+/// An agent's monogram, or an X: drawn as letters, sewn as stitches.
+function letters(s, color = "#d42a48", back = "#1c080b") {
+  const c = document.createElement("canvas"), g = c.getContext("2d"); c.width = c.height = 512; g.fillStyle = back; g.fillRect(0, 0, 512, 512); g.fillStyle = color; g.strokeStyle = color;
+  if (s === "x") { g.lineWidth = 58; g.lineCap = "square"; g.beginPath(); g.moveTo(150, 150); g.lineTo(362, 362); g.moveTo(362, 150); g.lineTo(150, 362); g.stroke(); } else { g.font = "400 300px Gloock, Georgia, serif"; g.textAlign = "center"; const m = g.measureText(s); const y = 256 + (m.actualBoundingBoxAscent - m.actualBoundingBoxDescent) / 2; g.fillText(s, 256, y); g.lineWidth = 11; g.lineJoin = "round"; g.strokeText(s, 256, y); }
+  g.lineWidth = 13; g.setLineDash([26, 20]); g.beginPath(); g.arc(256, 256, 214, 0, 7); g.stroke(); return c;
+}
+
+/** Puts one screen on. A button is [words, what it does, "main"]. */
+let screen = null, sewing = Promise.resolve();
+function show(s) {
+  const main = $("main"), h = Math.min(innerWidth * .955, innerHeight * (s.full || s.steps ? .37 : .485), 470); Object.assign($("#hoop").style, { width: "100%", height: `${h}px`, marginTop: `calc(env(safe-area-inset-top) + ${s.full ? 6 : 16}px)` });
+  $("h1").textContent = s.title; $("h1").style.marginTop = s.full ? "8px" : "18px"; $(".said").textContent = s.said ?? ""; $(".why").textContent = s.words ?? ""; $(".more").textContent = s.more ?? "";
+  $(".full").replaceChildren(...[["b", s.full], ["span", s.note]].filter((x) => x[1]).map(([t, v]) => { const e = document.createElement(t); e.textContent = v; return e; }));
+  $("ol").replaceChildren(...(s.steps ?? []).map((t) => { const l = document.createElement("li"), d = document.createElement("div"); d.textContent = t; l.append(d); return l; }));
+  const all = s.field ? [s.field] : [];
+  for (const [label, act, kind] of s.buttons ?? []) { const b = document.createElement("button"); b.textContent = label; b.className = kind ?? ""; b.onclick = async () => { document.querySelectorAll("button").forEach((x) => (x.disabled = true)); try { await act(); } finally { b.isConnected && document.querySelectorAll("button").forEach((x) => (x.disabled = false)); } }; all.push(b); }
+  $("footer").replaceChildren(...all); if (!s.quiet) { main.className = ""; void main.offsetWidth; main.className = "in"; }
+  cloth.place(); cloth.title(s.title); if (s.sew) sewing = cloth.show(s.sew, s.kind ?? 0, s.way ?? 1); screen = s;
+}
+addEventListener("resize", () => screen && show({ ...screen, sew: null, quiet: true }));
+/** Says something to the Mac. `gone` means it can't be reached. */
+async function tell(m) { try { return await (await fetch("/phone", { method: "POST", body: JSON.stringify(m) })).json(); } catch { return { gone: true }; } }
+
+// ---- Making this phone the owner's
+
+const hello_ = letters("x");
+function start(why) {
+  if (apple && !installed) return show({ sew: hello_, title: "Put XBridge on your Home Screen", steps: ["Press the Share button. If you don't see it, press ••• first.", "Choose Add to Home Screen, then Add.", "Open XBridge from your Home Screen."] });
+  if (!("PushManager" in window) || !window.PublicKeyCredential) return show({ sew: hello_, title: "This browser can't do it", words: "Use an iPhone with iOS 16.4 or newer, or Chrome on an Android phone." });
+  const c = new URLSearchParams(location.search).get("c"); if (/^\d{6}$/.test(c ?? "") && !why) return hello(c);
+  const field = document.createElement("input"); field.inputMode = "numeric"; field.maxLength = 6; field.placeholder = "000000"; field.setAttribute("aria-label", "The code on your Mac"); field.oninput = () => { if (/^\d{6}$/.test(field.value)) { field.blur(); hello(field.value); } };
+  show({ sew: hello_, title: "Type the code on your Mac", words: why ?? "In XBridge, open Setup and press Add your iPhone.", field });
+}
+async function hello(code) {
+  show({ sew: hello_, title: "Looking for your Mac" });
+  const h = await tell({ do: "hello", code });
+  if (h.gone) return show({ title: "Your Mac can't be reached", words: "Wake it up, then try again.", buttons: [["Try again", () => hello(code), "main"]] });
+  if (!h.push) return start(h.no ?? "That code has run out. Press Add your iPhone on your Mac again.");
+  show({ title: "Let it tell you", words: "Your phone buzzes only when an agent needs your yes.", buttons: [["Allow notifications", async () => {
+    if (await Notification.requestPermission() !== "granted") return show({ title: "Notifications are off", words: apple ? "Open Settings, Notifications, XBridge and turn them on. Then open XBridge again." : "Turn them on for this page in your browser's settings, then open it again." });
+    let push; try { push = await place(h.push); } catch { return show({ title: "That didn't work", words: "This phone couldn't sign up for notifications.", buttons: [["Try again", () => hello(code), "main"]] }); }
+    show({ title: `Say yes with ${face}`, words: "Your phone keeps the key. Your Mac checks it every time.", buttons: [["Set it up", () => join(code, h, push), "main"]] });
+  }, "main"]] });
+}
+async function join(code, h, push) {
+  let k; try {
+    k = await navigator.credentials.create({ publicKey: { challenge: raw(h.challenge), rp: { id: location.hostname, name: "XBridge" }, user: { id: crypto.getRandomValues(new Uint8Array(16)), name: "XBridge", displayName: "XBridge" }, pubKeyCredParams: [{ type: "public-key", alg: -7 }], authenticatorSelection: { authenticatorAttachment: "platform", userVerification: "required" }, timeout: 120000 } });
+  } catch { return; }
+  const key = text(crypto.getRandomValues(new Uint8Array(32))), passkey = text(k.rawId);
+  show({ title: "Look at your Mac", words: "Put your finger on the sensor to finish." });
+  const a = await tell({ do: "join", code, key, name, passkey, public: text(k.response.getPublicKey()), push });
+  if (!a.yes) return show({ title: "Not connected", words: a.no ?? "Your Mac didn't answer. Press Add your iPhone there and start again.", buttons: [["Start again", () => start("Press Add your iPhone on your Mac, then type the new code."), "main"]] });
+  me = { key, passkey }; store.set("me", me); cloth.tie();
+  show({ title: "You're in", words: "Your collection is on its way." }); await wait(1600); live();
+}
+/** Where notifications for this phone go. */
+async function place(vapid) {
+  const r = await navigator.serviceWorker.register("/phone-worker.js", { scope: "/phone" }); await navigator.serviceWorker.ready;
+  return (await r.pushManager.getSubscription() ?? await r.pushManager.subscribe({ userVisibleOnly: true, applicationServerKey: raw(vapid) })).toJSON();
+}
+
+// ---- The collection. What was here last time shows at once, also while the Mac is asleep.
+
+let posts = store.get("posts") ?? [], mark = store.get("mark"), here = 0, asleep = false; const pictures = new Map(), kinds = { keep: 0, look: 1, skip: 2 };
+async function pictureOf(p) {
+  if (!p) return null; if (pictures.has(p.id)) return pictures.get(p.id);
+  const got = (async () => {
+    let blob = null, box = null; try { box = await caches.open("xbridge"); blob = await (await box.match("/picture/" + p.id))?.blob() ?? null; } catch {}
+    if (!blob && p.picture) { const a = await tell({ do: "picture", key: me.key, id: p.id }); if (a.picture) { blob = await (await fetch(a.picture)).blob(); try { await box?.put("/picture/" + p.id, new Response(blob)); } catch {} } }
+    return (blob && await createImageBitmap(blob).catch(() => null)) || (p.picture ? null : letters(p.by[0].toUpperCase()));
+  })();
+  pictures.set(p.id, got); if (pictures.size > 24) pictures.delete(pictures.keys().next().value); const i = await got; if (!i) pictures.delete(p.id); return i ?? letters(p.by[0].toUpperCase());
+}
+const card = (p) => ({ post: p.id, title: p.title, said: p.said ? `“${p.said}”` : "", words: p.why, more: asleep ? "Your Mac is asleep. New posts wait until it's awake." : "", buttons: [["Open on X", () => { location.href = p.url; }]] });
+async function turn(to, way) { const p = posts[to]; if (!p) return; here = to; const i = await pictureOf(p); if (posts[here] !== p || state !== "calm") return; show({ ...card(p), sew: i, kind: kinds[p.pile], way }); pictureOf(posts[here + 1]); pictureOf(posts[here - 1]); }
+
+// ---- One finger does it all: swipe to sew the next post, hold to see the real picture, move to move the light.
+
+let touch = null;
+const cv = $("#cloth"), size = () => innerWidth * .8;
+cv.addEventListener("pointerdown", (e) => {
+  if (touch) return; cv.setPointerCapture(e.pointerId); touch = { x: e.clientX, y: e.clientY, id: e.pointerId, way: 0, ready: null, held: false }; const t = touch; cloth.aim(e.clientX, e.clientY);
+  t.timer = setTimeout(() => { if (touch === t && !t.way && screen?.post && cloth.inside(t.x, t.y) && !cloth.busy()) { t.held = true; cloth.press(t.x, t.y, true); } }, 190);
+});
+cv.addEventListener("pointermove", (e) => {
+  const t = touch; if (!t || e.pointerId !== t.id) return; const dx = e.clientX - t.x; t.now = dx; cloth.aim(e.clientX, e.clientY);
+  if (t.held) return cloth.press(e.clientX, e.clientY, true);
+  if (!t.way && Math.abs(dx) > 9 && Math.abs(dx) > Math.abs(e.clientY - t.y) && screen?.post && state === "calm" && !cloth.busy()) {
+    clearTimeout(t.timer); t.way = dx < 0 ? 1 : -1; t.to = here + t.way; t.p = posts[t.to];
+    if (t.p) pictureOf(t.p).then((i) => { t.i = i; if (touch === t && t.way) { cloth.lay(i, kinds[t.p.pile], t.way); t.ready = true; cloth.drag(Math.abs(t.now) / size()); } });
+  }
+  if (t.ready) cloth.drag(Math.max(0, -dx * t.way) / size());
+});
+const up = async (e) => {
+  const t = touch; if (!t || e.pointerId !== t.id) return; clearTimeout(t.timer); touch = null; cloth.aim(); if (t.held) return cloth.press(undefined, undefined, false);
+  const far = Math.max(0, -(t.now ?? 0) * t.way) / size(), go = e.type === "pointerup" && far > .13; if (!t.p) return;
+  if (!t.ready) { if (go) turn(t.to, t.way); return; }
+  if (go) { here = t.to; show(card(t.p)); pictureOf(posts[here + t.way]); } cloth.drop(go);
+};
+cv.addEventListener("pointerup", up); cv.addEventListener("pointercancel", up);
+addEventListener("keydown", (e) => { const w = { ArrowRight: 1, ArrowLeft: -1 }[e.key]; if (w && state === "calm") turn(here + w, w); });
+
+// ---- Staying in touch, and answering
+
+let state = "", busy = false, wake = () => {}, told = false;
+document.addEventListener("visibilitychange", () => document.hidden || wake());
+async function live() {
+  if (posts.length) { state = "calm"; asleep = false; turn(0, 1); }
+  for (;;) {
+    if (!busy && !document.hidden && !touch) {
+      const a = await tell({ do: "list", key: me.key, mark });
+      if (a.push && !told && Notification.permission === "granted") { told = true; place(a.push).then((push) => tell({ do: "push", key: me.key, push }), () => {}); } // a phone may get a new place at any time
+      if (a.out) { ["me", "posts", "mark"].forEach((k) => store.set(k, null)); caches.delete("xbridge").catch(() => {}); me = null; posts = []; return start("This phone isn't connected any more. Press Add your iPhone on your Mac to connect it again."); }
+      if (!busy && !touch) await draw(a);
+    }
+    await Promise.race([wait(state.startsWith("ask") ? 2000 : 4000), new Promise((r) => (wake = r))]);
+  }
+}
+async function draw(a) {
+  const one = a.asks?.[0], left = (a.asks?.length ?? 0) - 1, slept = asleep; asleep = !!a.gone;
+  let fresh = false; if (a.posts) { const seen = posts[here]?.id; fresh = posts.length > 0 && a.posts[0]?.id !== posts[0].id; posts = a.posts; mark = a.mark; store.set("posts", posts); store.set("mark", mark); here = fresh ? 0 : Math.max(0, posts.findIndex((p) => p.id === seen)); }
+  if (one) { if (state === `ask ${one.id}`) return void ($(".more").textContent = clock(one, left)); state = `ask ${one.id}`; navigator.clearAppBadge?.().catch(() => {}); return ask(one, left); }
+  if (!posts.length) { const s = a.gone ? "gone" : "empty"; if (state === s) return; state = s; return show(a.gone ? { sew: hello_, title: "Your Mac can't be reached", words: "It's asleep, off or offline." } : { sew: hello_, title: "Your collection starts here", words: "Press Share on a post in the X app and choose XBridge. It's sewn in here." }); }
+  if (state !== "calm" || fresh) { state = "calm"; return turn(here, 1); }
+  if (slept !== asleep || a.posts) show({ ...card(posts[here]), quiet: true });
+}
+function ask(one, left) {
+  show({ sew: letters(one.agent[0].toUpperCase(), "#a3132c", "#e6dbc7"), title: `${one.agent} wants to ${one.title}`, full: one.quote, note: one.note, more: clock(one, left), words: one.here ? "Say yes to this one on your Mac." : "",
+    buttons: [...(one.here ? [] : [[`Allow with ${face}`, () => allow(one), "main"]]), ["Don't allow", () => answer(one, { yes: false })]] });
+}
+function clock(one, left) {
+  const s = one.until ? Math.max(0, Math.round((one.until - Date.now()) / 1000)) : null, t = s === null ? "Waits until you answer" : `${Math.floor(s / 60)}:${String(s % 60).padStart(2, "0")} left`;
+  return left > 0 ? `${t}, ${left} more after this` : t;
+}
+async function allow(one) {
+  busy = true; let c;
+  try { c = await navigator.credentials.get({ publicKey: { challenge: raw(one.id), rpId: location.hostname, allowCredentials: [{ type: "public-key", id: raw(me.passkey) }], userVerification: "required", timeout: 60000 } }); }
+  catch { busy = false; return; } // turned away or cancelled: the request stays
+  const r = c.response; await answer(one, { yes: true, client: text(r.clientDataJSON), auth: text(r.authenticatorData), sign: text(r.signature) });
+}
+async function answer(one, m) {
+  busy = true; const a = await tell({ do: "answer", key: me.key, id: one.id, ...m });
+  if (a.ok && m.yes) cloth.tie(); if (a.ok) show({ title: m.yes ? `${one.agent} is in` : "Not allowed", words: m.yes ? "It can find, read and save posts now." : `${one.agent} has been told. Nothing changed.` });
+  else show({ title: a.late ? "Already answered" : a.gone ? "Your Mac can't be reached" : "That didn't work", words: a.no ?? (a.gone ? "Nothing was allowed." : "") });
+  await wait(a.ok ? 1700 : 2600); state = ""; busy = false; wake();
+}
+
+document.fonts.load("33px Gloock").catch(() => {}).then(() => (me ? live() : start()));
+</script>
+</body>
+</html>
