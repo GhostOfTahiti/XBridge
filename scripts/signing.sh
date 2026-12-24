@@ -1,8 +1,8 @@
 #!/bin/zsh
 # Once per Mac: makes a private signature for your own builds, so macOS keeps XBridge's permissions after an update.
-# It lives in its own keychain file in the build folder. Your login keychain stays as it was. Never share or commit it.
+# It lives in its own keychain file, in the build folder or in $XBRIDGE_SIGNING. Your login keychain stays as it was. Never share or commit it.
 set -euo pipefail
-here="${0:A:h:h}"; out="${XBRIDGE_BUILD:-$here/.build}/signing"; key="$out/signing.keychain-db"
+here="${0:A:h:h}"; [[ -f "$here/.local.env" ]] && source "$here/.local.env"; out="${XBRIDGE_SIGNING:-${XBRIDGE_BUILD:-$here/.build}/signing}"; key="$out/signing.keychain-db"
 [[ -f "$key" ]] && { echo "Already there."; exit 0; }
 mkdir -p "$out"; chmod 700 "$out"; umask 077
 before=("${(@f)$(security list-keychains -d user | sed -e 's/^ *"//' -e 's/"$//')}")

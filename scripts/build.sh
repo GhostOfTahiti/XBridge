@@ -18,8 +18,8 @@ new="$out/new/XBridge.app"; rm -rf "$out/new"; mkdir -p "$new/Contents/MacOS" "$
 cp "$bin/XBridge" "$new/Contents/MacOS/"; cp -R Resources/Fonts Resources/AppIcon.icns Resources/thread.metal "$new/Contents/Resources/"
 sed -e "s/@VERSION@/$(<VERSION)/" -e "s/@BUILD@/$(git rev-list --count HEAD 2>/dev/null || echo 1)/" Resources/Info.plist > "$new/Contents/Info.plist"
 # macOS remembers permissions by signature. scripts/signing.sh makes one that stays the same.
-key="$out/signing/signing.keychain-db"
-if [[ -f "$key" ]]; then security unlock-keychain -p "$(<"$out/signing/pass")" "$key"; codesign --force --options runtime --timestamp=none --keychain "$key" --sign "XBridge" "$new"
+sign="${XBRIDGE_SIGNING:-$out/signing}"; key="$sign/signing.keychain-db"
+if [[ -f "$key" ]]; then security unlock-keychain -p "$(<"$sign/pass")" "$key"; codesign --force --options runtime --timestamp=none --keychain "$key" --sign "XBridge" "$new"
 else codesign --force --options runtime --timestamp=none --sign - "$new"; fi
 codesign --verify --strict "$new"; rm -rf "$app"; mv "$new" "$app"; rm -rf "$out/new"; echo "Built $app"
 
